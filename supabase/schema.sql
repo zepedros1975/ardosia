@@ -166,7 +166,7 @@ create policy "membros: remover" on public.group_members for delete
 
 drop policy if exists "quadros: ver" on public.boards;
 create policy "quadros: ver" on public.boards for select
-  using (public.can_view_board(id));
+  using (owner_id = auth.uid() or public.can_view_board(id));
 drop policy if exists "quadros: criar" on public.boards;
 create policy "quadros: criar" on public.boards for insert
   with check (owner_id = auth.uid());
