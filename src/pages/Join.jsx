@@ -25,7 +25,7 @@ export default function Join() {
         {name && (
           <>
             <h1>Entrar em {name}</h1>
-            <p className="muted">Depois de entrares, vês aqui os quadros que forem partilhados com este grupo e podes acompanhá-los ao vivo.</p>
+            <p className="muted">Depois de entrares, vês aqui as ardósias que forem partilhadas com este grupo e podes acompanhá-los ao vivo.</p>
             <button className="btn blue lg full" disabled={busy} onClick={async () => {
               setBusy(true)
               const { error } = await supabase.rpc('join_group', { code })

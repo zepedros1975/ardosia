@@ -17,49 +17,49 @@ const Icon = ({ n }) => <svg className="ico" viewBox="0 0 24 24" aria-hidden="tr
 const SEG = {
   escolas: {
     kind: 'turma',
-    title: 'A aula fica no quadro, e o quadro fica com os alunos.',
+    title: 'A aula fica na ardósia, e a ardósia fica com os alunos.',
     sub: 'O professor escreve na Ardósia como num quadro de sala. Os alunos acompanham ao vivo, no computador ou no tablet, e voltam a consultar tudo quando estudam para o teste.',
     who: 'Prof.ª Ana', watching: '27 alunos do 10.º A a acompanhar',
     features: [
       ['live', 'Ao vivo, na sala ou em casa', 'Cada traço aparece no ecrã dos alunos no momento em que é escrito, e veem também onde o professor está a apontar.'],
-      ['group', 'Organizado por turmas', 'Crie uma turma, dê o código aos alunos e escolha com que turmas partilha cada quadro.'],
-      ['archive', 'Tudo guardado para estudar', 'Os quadros de cada aula ficam na página do aluno, por ordem, prontos a rever ou a guardar como imagem.'],
+      ['group', 'Organizado por turmas', 'Crie uma turma, dê o código aos alunos e escolha com que turmas partilha cada ardósia.'],
+      ['archive', 'Tudo guardado para estudar', 'As ardósias de cada aula ficam na página do aluno, por ordem, prontos a rever ou a guardar como imagem.'],
       ['tablet', 'No quadro interativo ou no tablet', 'Funciona no browser: não há nada para instalar, nem para o professor nem para os alunos.'],
     ],
     steps: [
       ['Crie a turma', 'Dê-lhe um nome, como 10.º A. A Ardósia gera um código e um link de convite.'],
       ['Os alunos entram', 'Cada aluno cria a sua conta e entra na turma com o código.'],
-      ['Escreva e partilhe', 'Abra um quadro, carregue em "Iniciar ao vivo" e dê a aula como sempre.'],
+      ['Escreva e partilhe', 'Abra uma ardósia, carregue em "Iniciar ao vivo" e dê a aula como sempre.'],
     ],
     uses: ['Matemática e Física', 'Ciências', 'Línguas', 'Explicações e apoio ao estudo', 'Ensino à distância'],
     faq: [
-      ['Os alunos podem alterar o quadro?', 'Não. Os alunos veem e podem mover-se e fazer zoom no quadro, mas só o professor escreve.'],
+      ['Os alunos podem alterar a ardósia?', 'Não. Os alunos veem e podem mover-se e fazer zoom na ardósia, mas só o professor escreve.'],
       ['O que precisam os alunos para entrar?', 'Um email para criar conta e o código da turma. Funciona em qualquer browser recente.'],
-      ['Posso usar o mesmo quadro em várias turmas?', 'Sim. Ao partilhar, escolha todas as turmas que devem ver esse quadro.'],
+      ['Posso usar a mesma ardósia em várias turmas?', 'Sim. Ao partilhar, escolha todas as turmas que devem ver essa ardósia.'],
     ],
     cta: 'Criar a minha primeira turma',
   },
   empresas: {
     kind: 'equipa',
     title: 'Reuniões que não se apagam quando a sala fica vazia.',
-    sub: 'Desenhe ideias, esquemas e planos num quadro partilhado. A equipa acompanha ao vivo, esteja na sala ou à distância, e cada quadro fica guardado para quem precisar de o consultar.',
+    sub: 'Desenhe ideias, esquemas e planos numa ardósia partilhada. A equipa acompanha ao vivo, esteja na sala ou à distância, e cada ardósia fica guardada para quem precisar de o consultar.',
     who: 'Rita · Marketing', watching: '6 pessoas da equipa a acompanhar',
     features: [
       ['tablet', 'Anotações à mão no tablet', 'Escreva com caneta ou com o dedo, como num caderno, e junte formas, setas e texto.'],
-      ['live', 'Partilha em tempo real', 'Quem está na reunião, presencial ou online, vê o quadro a ser construído e o cursor de quem apresenta.'],
-      ['group', 'Equipas e projetos', 'Organize as pessoas por equipas e decida que quadros cada equipa pode ver.'],
-      ['archive', 'Um arquivo das decisões', 'Cada quadro fica guardado com a data, para retomar uma ideia ou mostrar o que ficou decidido.'],
+      ['live', 'Partilha em tempo real', 'Quem está na reunião, presencial ou online, vê a ardósia a ser construída e o cursor de quem apresenta.'],
+      ['group', 'Equipas e projetos', 'Organize as pessoas por equipas e decida que ardósias cada equipa pode ver.'],
+      ['archive', 'Um arquivo das decisões', 'Cada ardósia fica guardada com a data, para retomar uma ideia ou mostrar o que ficou decidido.'],
     ],
     steps: [
       ['Crie a equipa', 'Dê-lhe um nome, como Marketing ou Projeto Norte. Recebe um código e um link de convite.'],
       ['Convide as pessoas', 'Envie o link: cada pessoa cria a sua conta e entra na equipa.'],
-      ['Desenhe e partilhe', 'Abra um quadro, inicie o ao vivo e apresente. O quadro fica guardado no fim.'],
+      ['Desenhe e partilhe', 'Abra uma ardósia, inicie o ao vivo e apresente. A ardósia fica guardada no fim.'],
     ],
     uses: ['Reuniões de equipa', 'Formações', 'Brainstorming', 'Apresentações a clientes', 'Visitas técnicas com tablet'],
     faq: [
-      ['Quem pode editar um quadro?', 'Quem o criou. As equipas com quem é partilhado veem-no ao vivo e consultam-no depois.'],
+      ['Quem pode editar uma ardósia?', 'Quem a criou. As equipas com quem é partilhada veem-na ao vivo e consultam-na depois.'],
       ['É preciso instalar alguma coisa?', 'Não. A Ardósia funciona no browser, em computador, tablet ou telemóvel.'],
-      ['Posso partilhar um quadro com várias equipas?', 'Sim. Ao partilhar, escolha todas as equipas que o devem ver.'],
+      ['Posso partilhar uma ardósia com várias equipas?', 'Sim. Ao partilhar, escolha todas as equipas que a devem ver.'],
     ],
     cta: 'Criar a minha primeira equipa',
   },
@@ -162,11 +162,11 @@ export function Home() {
         </section>
       </div>
       <section className="band wrap">
-        <h2 className="sec-title">Um quadro, três momentos</h2>
+        <h2 className="sec-title">Uma ardósia, três momentos</h2>
         <div className="features three">
-          <article className="feature"><Icon n="pen" /><h3>Escrever</h3><p>Caneta, marcador, formas, setas, texto e imagens, num quadro sem limites que se move e aproxima.</p></article>
+          <article className="feature"><Icon n="pen" /><h3>Escrever</h3><p>Caneta, marcador, formas, setas, texto e imagens, numa ardósia sem limites que se move e aproxima.</p></article>
           <article className="feature"><Icon n="live" /><h3>Mostrar ao vivo</h3><p>Quem está a ver acompanha cada traço e o cursor de quem escreve, no próprio ecrã.</p></article>
-          <article className="feature"><Icon n="archive" /><h3>Guardar e consultar</h3><p>Os quadros ficam organizados por turma ou equipa, prontos a rever ou a guardar como imagem.</p></article>
+          <article className="feature"><Icon n="archive" /><h3>Guardar e consultar</h3><p>As ardósias ficam organizadas por turma ou equipa, prontos a rever ou a guardar como imagem.</p></article>
         </div>
       </section>
       <section className="band paper">
@@ -174,16 +174,16 @@ export function Home() {
           <div>
             <h2 className="sec-title">Quem escreve decide quem vê</h2>
             <p className="lead dark">
-              Cada quadro pertence a quem o criou. Só as turmas ou equipas com quem é partilhado o conseguem abrir,
-              e ninguém além do autor o pode alterar.
+              Cada ardósia pertence a quem a criou. Só as turmas ou equipas com quem é partilhada a conseguem abrir,
+              e ninguém além do autor a pode alterar.
             </p>
           </div>
-          <article className="feature"><Icon n="lock" /><h3>Contas pessoais</h3><p>Cada pessoa entra com o seu email e só vê os quadros dos grupos a que pertence.</p></article>
+          <article className="feature"><Icon n="lock" /><h3>Contas pessoais</h3><p>Cada pessoa entra com o seu email e só vê as ardósias dos grupos a que pertence.</p></article>
         </div>
       </section>
       <section className="cta-band">
         <div className="wrap cta-in">
-          <h2>Comece com o primeiro quadro.</h2>
+          <h2>Comece com a primeira ardósia.</h2>
           <Link className="btn chalk lg" to="/entrar?modo=registo">Criar conta</Link>
         </div>
       </section>

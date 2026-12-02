@@ -42,12 +42,12 @@ export default function Board() {
     setBoard(null); setErr('')
     supabase.from('boards').select('*').eq('id', id).maybeSingle().then(({ data, error }) => {
       if (error) setErr(friendlyError(error))
-      else if (!data) setErr('Este quadro não existe ou não foi partilhado contigo.')
+      else if (!data) setErr('Esta ardósia não existe ou não foi partilhada contigo.')
       else setBoard(data)
     })
   }, [id])
-  if (err) return <main className="auth-page"><div className="auth-card"><Logo /><h1>Quadro indisponível</h1><p className="muted">{err}</p><Link className="btn blue" to="/painel">Voltar ao painel</Link></div></main>
-  if (!board) return <div className="center-load">A abrir o quadro…</div>
+  if (err) return <main className="auth-page"><div className="auth-card"><Logo /><h1>Ardósia indisponível</h1><p className="muted">{err}</p><Link className="btn blue" to="/painel">Voltar ao painel</Link></div></main>
+  if (!board) return <div className="center-load">A abrir a ardósia…</div>
   return board.owner_id === user.id ? <Editor key={board.id} board={board} /> : <Viewer key={board.id} board={board} />
 }
 
@@ -148,14 +148,14 @@ export function Editor({ board }) {
     const { error } = await supabase.from('boards').update({ is_live: nv }).eq('id', board.id)
     if (error) return toast(friendlyError(error))
     liveRef.current = nv; setLive(nv)
-    if (nv) { send('live', { live: true }); sendFull(); toast('Ao vivo: quem tem o quadro aberto vê cada traço e o teu cursor.') }
-    else { send('live', { live: false }); save(); toast('Ao vivo terminado. O quadro fica guardado.') }
+    if (nv) { send('live', { live: true }); sendFull(); toast('Ao vivo: quem tem a ardósia aberta vê cada traço e o teu cursor.') }
+    else { send('live', { live: false }); save(); toast('Ao vivo terminado. A ardósia fica guardada.') }
   }
 
   function onTitle(v) {
     setTitle(v)
     clearTimeout(timers.current.title)
-    timers.current.title = setTimeout(() => supabase.from('boards').update({ title: v.trim() || 'Quadro sem título' }).eq('id', board.id), 600)
+    timers.current.title = setTimeout(() => supabase.from('boards').update({ title: v.trim() || 'Ardósia sem título' }).eq('id', board.id), 600)
   }
 
   const statusText = { saved: 'Guardado', dirty: 'Alterações por guardar', saving: 'A guardar…', error: 'Erro ao guardar' }[status]
@@ -163,7 +163,7 @@ export function Editor({ board }) {
     <div className="board-page">
       <header className="board-head">
         <Link to="/painel" className="btn ghost" aria-label="Voltar ao painel">←<span className="lbl"> Painel</span></Link>
-        <input className="board-title" value={title} onChange={(e) => onTitle(e.target.value)} aria-label="Título do quadro" maxLength={120} />
+        <input className="board-title" value={title} onChange={(e) => onTitle(e.target.value)} aria-label="Título da ardósia" maxLength={120} />
         <span className={`save-st ${status}`}>{statusText}</span>
         <div className="board-acts">
           {live && <span className="viewers">{viewers} a ver</span>}
@@ -213,11 +213,11 @@ function ShareDialog({ board, onClose, toast }) {
     const { error: e2 } = ids.length ? await supabase.from('board_shares').upsert(ids.map((group_id) => ({ board_id: board.id, group_id })), { onConflict: 'board_id,group_id', ignoreDuplicates: true }) : { error: null }
     setBusy(false)
     if (e1 || e2) return toast(friendlyError(e1 || e2))
-    toast(ids.length ? 'Partilha atualizada' : 'Este quadro deixou de estar partilhado'); onClose()
+    toast(ids.length ? 'Partilha atualizada' : 'Esta ardósia deixou de estar partilhada'); onClose()
   }
   return (
-    <Modal title="Partilhar o quadro" onClose={onClose}>
-      <p className="muted">Quem estiver nos grupos escolhidos vê este quadro no seu painel e pode acompanhá-lo ao vivo.</p>
+    <Modal title="Partilhar a ardósia" onClose={onClose}>
+      <p className="muted">Quem estiver nos grupos escolhidos vê esta ardósia no seu painel e pode acompanhá-lo ao vivo.</p>
       {!groups && <p>A carregar…</p>}
       {groups && !groups.length && <p className="empty">Ainda não criaste nenhuma turma ou equipa. Cria uma no painel e volta aqui.</p>}
       <div className="checks">
@@ -321,11 +321,11 @@ export function Viewer({ board }) {
         <h1 className="board-title ro">{title}</h1>
         <div className="board-acts">
           {live && ownerOnline ? <LiveBadge>Ao vivo{ownerName ? ` · ${ownerName}` : ''}</LiveBadge>
-            : <span className="save-st saved">{ownerName ? `Quadro de ${ownerName}` : 'Só leitura'}</span>}
+            : <span className="save-st saved">{ownerName ? `Ardósia de ${ownerName}` : 'Só leitura'}</span>}
           <button className="btn" onClick={() => api.current?.scrollToContent(undefined, { fitToContent: true, animate: true })}>Ajustar</button>
         </div>
       </header>
-      {gone && <div className="banner warn"><span>Este quadro foi apagado por quem o criou.</span><Link className="btn" to="/painel">Voltar ao painel</Link></div>}
+      {gone && <div className="banner warn"><span>Esta ardósia foi apagada por quem a criou.</span><Link className="btn" to="/painel">Voltar ao painel</Link></div>}
       <div className="board-stage">
         <Excalidraw
           excalidrawAPI={(a) => { api.current = a }}

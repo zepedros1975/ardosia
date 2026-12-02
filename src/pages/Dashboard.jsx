@@ -8,7 +8,7 @@ function BoardCard({ b, groupsById, mine, onDelete }) {
   const shares = (b.board_shares || []).map((s) => groupsById[s.group_id]).filter(Boolean)
   return (
     <article className="bcard">
-      <Link to={`/quadro/${b.id}`} className="bcard-slate" aria-label={`Abrir ${b.title}`}>
+      <Link to={`/ardosia/${b.id}`} className="bcard-slate" aria-label={`Abrir ${b.title}`}>
         <span className="bcard-chalk">{b.title}</span>
         {b.is_live && <LiveBadge />}
       </Link>
@@ -16,11 +16,11 @@ function BoardCard({ b, groupsById, mine, onDelete }) {
         <h3>{b.title}</h3>
         {mine && (
           <div className="chips">
-            {shares.length ? shares.map((g) => <span key={g.id} className="chip">{g.name}</span>) : <span className="chip off">Não partilhado</span>}
+            {shares.length ? shares.map((g) => <span key={g.id} className="chip">{g.name}</span>) : <span className="chip off">Não partilhada</span>}
           </div>
         )}
         {!mine && b.ownerName && <small>de {b.ownerName}</small>}
-        <small>Atualizado {when(b.updated_at)}</small>
+        <small>Atualizada {when(b.updated_at)}</small>
       </div>
       {mine && <button className="btn ghost sm bcard-del" onClick={() => onDelete(b)}>Apagar</button>}
     </article>
@@ -192,9 +192,9 @@ export default function Dashboard() {
   const groupsById = useMemo(() => Object.fromEntries([...(data?.own || []), ...(data?.member || [])].map((g) => [g.id, g])), [data])
 
   async function newBoard() {
-    const { data: b, error } = await supabase.from('boards').insert({ owner_id: user.id, title: 'Quadro sem título' }).select('id').single()
+    const { data: b, error } = await supabase.from('boards').insert({ owner_id: user.id, title: 'Ardósia sem título' }).select('id').single()
     if (error) return toast(friendlyError(error))
-    nav(`/quadro/${b.id}`)
+    nav(`/ardosia/${b.id}`)
   }
   async function createGroup(e) {
     e.preventDefault()
@@ -209,7 +209,7 @@ export default function Dashboard() {
     e.preventDefault()
     const { error } = await supabase.rpc('join_group', { code: code.trim() })
     if (error) return toast(friendlyError(error))
-    setCode(''); toast('Entraste no grupo. Os quadros partilhados aparecem já aqui.'); load()
+    setCode(''); toast('Entraste no grupo. As ardósias partilhadas aparecem já aqui.'); load()
   }
 
   if (err) return <><AppHeader /><main className="wrap dash"><p className="msg err">{err}</p><button className="btn" onClick={() => { setErr(''); load() }}>Tentar outra vez</button></main></>
@@ -227,21 +227,21 @@ export default function Dashboard() {
           <div className="banner" key={b.id}>
             <LiveBadge />
             <span><b>{b.title}</b> está a ser escrito agora{b.ownerName ? ` por ${b.ownerName}` : ''}.</span>
-            <Link className="btn red" to={`/quadro/${b.id}`}>Acompanhar</Link>
+            <Link className="btn red" to={`/ardosia/${b.id}`}>Acompanhar</Link>
           </div>
         ))}
 
         <section>
-          <div className="sec-h"><h2>Os meus quadros</h2></div>
+          <div className="sec-h"><h2>As minhas ardósias</h2></div>
           <div className="bgrid">
-            <button className="newcard" onClick={newBoard}><span aria-hidden="true">+</span>Novo quadro</button>
+            <button className="newcard" onClick={newBoard}><span aria-hidden="true">+</span>Nova ardósia</button>
             {data.mine.map((b) => <BoardCard key={b.id} b={b} groupsById={groupsById} mine onDelete={setConfirm} />)}
           </div>
         </section>
 
         {data.member.length > 0 && (
           <section>
-            <div className="sec-h"><h2>Partilhados comigo</h2></div>
+            <div className="sec-h"><h2>Partilhadas comigo</h2></div>
             {sharedByGroup.map(({ g, boards }) => (
               <div key={g.id} className="shared-group">
                 <div className="shared-h">
@@ -252,14 +252,14 @@ export default function Dashboard() {
                   }}>Sair da {words(g.kind).one}</button>
                 </div>
                 {boards.length ? <div className="bgrid">{boards.map((b) => <BoardCard key={b.id} b={b} groupsById={groupsById} />)}</div>
-                  : <p className="empty">Ainda não há quadros partilhados com esta {words(g.kind).one}.</p>}
+                  : <p className="empty">Ainda não há ardósias partilhadas com esta {words(g.kind).one}.</p>}
               </div>
             ))}
           </section>
         )}
 
         <section>
-          <div className="sec-h"><h2>{groupLabel}</h2><p className="muted">Crie uma {W.one} (ou importe várias de um CSV) para partilhar quadros, ou entre numa com o código que lhe deram.</p></div>
+          <div className="sec-h"><h2>{groupLabel}</h2><p className="muted">Crie uma {W.one} (ou importe várias de um CSV) para partilhar ardósias, ou entre numa com o código que lhe deram.</p></div>
           <div className="ggrid">
             {data.own.map((g) => {
               const w = words(g.kind), n = g.group_members?.[0]?.count ?? 0
@@ -298,7 +298,7 @@ export default function Dashboard() {
       {manage && <Members g={manage} onClose={() => { setManage(null); load() }} toast={toast} />}
       {confirm && (
         <Modal title={confirm.group ? `Apagar a ${words(confirm.group.kind).one} ${confirm.group.name}?` : `Apagar "${confirm.title}"?`} onClose={() => setConfirm(null)}>
-          <p className="muted">{confirm.group ? 'Os membros saem do grupo e deixam de ver os quadros partilhados com ele. Os quadros continuam teus.' : 'O quadro desaparece para ti e para quem o tinha partilhado. Isto não pode ser desfeito.'}</p>
+          <p className="muted">{confirm.group ? 'Os membros saem do grupo e deixam de ver as ardósias partilhadas com ele. As ardósias continuam tuas.' : 'A ardósia desaparece para ti e para quem a tinha partilhada. Isto não pode ser desfeito.'}</p>
           <div className="row">
             <button className="btn ghost" onClick={() => setConfirm(null)}>Cancelar</button>
             <button className="btn red" onClick={async () => {

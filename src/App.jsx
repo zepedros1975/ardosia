@@ -1,13 +1,15 @@
 import { lazy, Suspense } from 'react'
-import { Routes, Route } from 'react-router-dom'
+import { Routes, Route, Navigate, useParams } from 'react-router-dom'
 import { AuthProvider, RequireAuth } from './lib/auth'
 import { Home, Segment, NotFound } from './pages/Site'
 import Auth, { NewPassword } from './pages/Auth'
 import Dashboard from './pages/Dashboard'
 import Join from './pages/Join'
 
-// O editor é pesado: só é carregado quando se abre um quadro
+// O editor é pesado: só é carregado quando se abre uma ardósia
 const Board = lazy(() => import('./pages/Board'))
+// Links antigos /quadro/:id continuam a funcionar
+function OldBoardLink() { const { id } = useParams(); return <Navigate to={`/ardosia/${id}`} replace /> }
 const Loading = () => <div className="center-load">A carregar…</div>
 
 export default function App() {
@@ -21,7 +23,8 @@ export default function App() {
         <Route path="/nova-palavra-passe" element={<NewPassword />} />
         <Route path="/painel" element={<RequireAuth><Dashboard /></RequireAuth>} />
         <Route path="/convite/:code" element={<RequireAuth><Join /></RequireAuth>} />
-        <Route path="/quadro/:id" element={<RequireAuth><Suspense fallback={<Loading />}><Board /></Suspense></RequireAuth>} />
+        <Route path="/quadro/:id" element={<OldBoardLink />} />
+        <Route path="/ardosia/:id" element={<RequireAuth><Suspense fallback={<Loading />}><Board /></Suspense></RequireAuth>} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </AuthProvider>
