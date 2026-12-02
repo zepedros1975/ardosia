@@ -88,7 +88,7 @@ export function Segment({ seg }) {
             <h1>{s.title}</h1>
             <p className="lead">{s.sub}</p>
             <div className="hero-cta">
-              <Link className="btn chalk lg" to="/entrar?modo=registo">{s.cta}</Link>
+              <Link className="btn chalk lg" to={`/entrar?modo=registo&tipo=${seg}`}>{s.cta}</Link>
               <a className="btn outline-light lg" href="#como-funciona">Como funciona</a>
             </div>
           </div>
@@ -124,7 +124,7 @@ export function Segment({ seg }) {
       <section className="cta-band">
         <div className="wrap cta-in">
           <h2>{seg === 'escolas' ? 'Experimente na próxima aula.' : 'Experimente na próxima reunião.'}</h2>
-          <Link className="btn chalk lg" to="/entrar?modo=registo">{s.cta}</Link>
+          <Link className="btn chalk lg" to={`/entrar?modo=registo&tipo=${seg}`}>{s.cta}</Link>
         </div>
       </section>
       <SiteFooter />
@@ -133,7 +133,7 @@ export function Segment({ seg }) {
 }
 
 export function Home() {
-  useEffect(() => window.scrollTo(0, 0), [])
+  useEffect(() => { window.scrollTo(0, 0) }, [])
   return (
     <div className="site">
       <div className="slate-band">

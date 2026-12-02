@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
-import { supabase, configured } from './supabase'
+import { supabase, configured, setSegment } from './supabase'
 import NotConfigured from '../components/NotConfigured'
 
 export const AuthCtx = createContext({ session: null, user: null, profile: null, loading: true })
@@ -18,6 +18,8 @@ export function AuthProvider({ children }) {
   }, [])
 
   const uid = session?.user?.id
+  const acctType = session?.user?.user_metadata?.account_type
+  useEffect(() => { if (acctType) setSegment(acctType) }, [acctType])
   useEffect(() => {
     if (!uid) { setProfile(null); return }
     supabase.from('profiles').select('*').eq('id', uid).maybeSingle().then(({ data }) => setProfile(data))

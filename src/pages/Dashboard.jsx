@@ -27,6 +27,89 @@ function BoardCard({ b, groupsById, mine, onDelete }) {
   )
 }
 
+// Lê um ficheiro CSV (Excel em PT costuma usar ";" e acentos em Windows-1252)
+async function readCsvNames(file) {
+  const buf = await file.arrayBuffer()
+  let text
+  try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf) } catch { text = new TextDecoder('windows-1252').decode(buf) }
+  const lines = text.replace(/^﻿/, '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
+  const names = lines.map((l) => {
+    const sep = l.includes(';') ? ';' : l.includes('\t') ? '\t' : ','
+    let cell = l.startsWith('"') ? l.slice(1, l.indexOf('"', 1) > 0 ? l.indexOf('"', 1) : undefined) : l.split(sep)[0]
+    return cell.replace(/""/g, '"').trim().slice(0, 80)
+  }).filter(Boolean)
+  if (names.length && /^(nome|name|turma|turmas|equipa|equipas|grupo)$/i.test(names[0])) names.shift()
+  return names
+}
+
+function downloadTemplate(kind) {
+  const ex = kind === 'equipa' ? ['nome', 'Marketing', 'Vendas', 'Projeto Norte'] : ['nome', '10.º A', '10.º B', '11.º A']
+  const blob = new Blob(['﻿' + ex.join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' })
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(blob); a.download = kind === 'equipa' ? 'modelo-equipas.csv' : 'modelo-turmas.csv'
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+}
+
+function ImportCsv({ kind, existing, onClose, onDone, userId, toast }) {
+  const w = words(kind)
+  const [rows, setRows] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const have = new Set(existing.map((n) => n.toLowerCase()))
+
+  async function pick(e) {
+    const file = e.target.files?.[0]; if (!file) return
+    setErr('')
+    try {
+      const names = await readCsvNames(file)
+      const seen = new Set()
+      const list = names.map((n) => {
+        const k = n.toLowerCase()
+        const status = have.has(k) ? 'existe' : seen.has(k) ? 'repetida' : 'nova'
+        seen.add(k); return { name: n, status }
+      })
+      if (!list.length) setErr('Não encontrei nomes neste ficheiro. A primeira coluna deve ter um nome por linha.')
+      setRows(list)
+    } catch { setErr('Não consegui ler o ficheiro. Confirma que é um CSV.') }
+  }
+
+  async function run() {
+    const todo = rows.filter((r) => r.status === 'nova').map((r) => r.name)
+    setBusy(true); let ok = 0
+    for (const name of todo) {
+      for (let i = 0; i < 4; i++) {
+        const { error } = await supabase.from('groups').insert({ owner_id: userId, name, kind, join_code: makeCode() })
+        if (!error) { ok++; break }
+        if (!/duplicate|unique/i.test(error.message)) { setBusy(false); setErr(friendlyError(error)); toast(`${ok} ${w.many} importadas`); return onDone() }
+      }
+    }
+    setBusy(false); toast(`${ok} ${ok === 1 ? w.one : w.many} ${ok === 1 ? 'criada' : 'criadas'}`); onDone(); onClose()
+  }
+
+  const novas = rows?.filter((r) => r.status === 'nova').length ?? 0
+  return (
+    <Modal title={`Importar ${w.many} de um CSV`} onClose={onClose} wide>
+      <p className="muted">Um nome de {w.one} por linha, na primeira coluna. Pode exportar do Excel como <b>CSV</b>. As {w.many} que já tem não são duplicadas.</p>
+      <div className="row left">
+        <label className="btn">Escolher ficheiro CSV<input type="file" accept=".csv,text/csv,.txt" onChange={pick} hidden /></label>
+        <button type="button" className="btn ghost" onClick={() => downloadTemplate(kind)}>Descarregar modelo</button>
+      </div>
+      {err && <p className="msg err" role="alert">{err}</p>}
+      {rows && rows.length > 0 && (
+        <ul className="csv-list">
+          {rows.map((r, i) => (
+            <li key={i} className={r.status}><span>{r.name}</span><small>{r.status === 'nova' ? 'Nova' : r.status === 'existe' ? 'Já existe' : 'Repetida no ficheiro'}</small></li>
+          ))}
+        </ul>
+      )}
+      <div className="row">
+        <button className="btn" onClick={onClose}>Cancelar</button>
+        <button className="btn blue" disabled={!novas || busy} onClick={run}>{busy ? 'A criar…' : `Criar ${novas} ${novas === 1 ? w.one : w.many}`}</button>
+      </div>
+    </Modal>
+  )
+}
+
 function Members({ g, onClose, toast }) {
   const [list, setList] = useState(null)
   const w = words(g.kind)
@@ -66,12 +149,15 @@ export default function Dashboard() {
   const { user } = useAuth()
   const nav = useNavigate()
   const [toastNode, toast] = useToast()
-  const seg = getSegment()
+  const seg = user?.user_metadata?.account_type || getSegment()
   const [data, setData] = useState(null)
   const [err, setErr] = useState('')
   const [confirm, setConfirm] = useState(null)
   const [manage, setManage] = useState(null)
-  const [newG, setNewG] = useState({ name: '', kind: seg === 'empresas' ? 'equipa' : 'turma' })
+  const kind = seg === 'empresas' ? 'equipa' : 'turma'
+  const W = words(kind)
+  const [newG, setNewG] = useState({ name: '', kind })
+  const [importing, setImporting] = useState(false)
   const [code, setCode] = useState('')
 
   const load = useCallback(async () => {
@@ -131,8 +217,7 @@ export default function Dashboard() {
 
   const liveShared = data.shared.filter((b) => b.is_live)
   const sharedByGroup = data.member.map((g) => ({ g, boards: data.shared.filter((b) => (b.board_shares || []).some((s) => s.group_id === g.id)) }))
-  const ownedKinds = new Set(data.own.map((g) => g.kind))
-  const groupLabel = ownedKinds.size === 1 ? words([...ownedKinds][0]).Many : seg === 'empresas' ? 'Equipas' : 'Turmas'
+  const groupLabel = W.Many
 
   return (
     <>
@@ -174,7 +259,7 @@ export default function Dashboard() {
         )}
 
         <section>
-          <div className="sec-h"><h2>{groupLabel}</h2><p className="muted">Crie um grupo para partilhar quadros, ou entre num com o código que lhe deram.</p></div>
+          <div className="sec-h"><h2>{groupLabel}</h2><p className="muted">Crie uma {W.one} (ou importe várias de um CSV) para partilhar quadros, ou entre numa com o código que lhe deram.</p></div>
           <div className="ggrid">
             {data.own.map((g) => {
               const w = words(g.kind), n = g.group_members?.[0]?.count ?? 0
@@ -192,14 +277,12 @@ export default function Dashboard() {
               )
             })}
             <form className="gcard form" onSubmit={createGroup}>
-              <h3>Criar {newG.kind === 'equipa' ? 'equipa' : 'turma'}</h3>
-              <div className="seg-switch" role="radiogroup" aria-label="Tipo de grupo">
-                {['turma', 'equipa'].map((k) => (
-                  <button type="button" key={k} role="radio" aria-checked={newG.kind === k} className={newG.kind === k ? 'on' : ''} onClick={() => setNewG({ ...newG, kind: k })}>{words(k).One}</button>
-                ))}
+              <h3>Criar {W.one}</h3>
+              <input className="field" value={newG.name} onChange={(e) => setNewG({ ...newG, name: e.target.value })} placeholder={kind === 'equipa' ? 'Ex.: Marketing' : 'Ex.: 10.º A'} aria-label={`Nome da ${W.one}`} required maxLength={80} />
+              <div className="row left">
+                <button className="btn blue">Criar</button>
+                <button type="button" className="btn ghost" onClick={() => setImporting(true)}>Importar CSV</button>
               </div>
-              <input className="field" value={newG.name} onChange={(e) => setNewG({ ...newG, name: e.target.value })} placeholder={newG.kind === 'equipa' ? 'Ex.: Marketing' : 'Ex.: 10.º A'} aria-label="Nome do grupo" required maxLength={80} />
-              <button className="btn blue">Criar</button>
             </form>
             <form className="gcard form" onSubmit={join}>
               <h3>Entrar com código</h3>
@@ -211,6 +294,7 @@ export default function Dashboard() {
         </section>
       </main>
 
+      {importing && <ImportCsv kind={kind} existing={data.own.filter((g) => g.kind === kind).map((g) => g.name)} userId={user.id} toast={toast} onClose={() => setImporting(false)} onDone={load} />}
       {manage && <Members g={manage} onClose={() => { setManage(null); load() }} toast={toast} />}
       {confirm && (
         <Modal title={confirm.group ? `Apagar a ${words(confirm.group.kind).one} ${confirm.group.name}?` : `Apagar "${confirm.title}"?`} onClose={() => setConfirm(null)}>

@@ -187,6 +187,18 @@ drop policy if exists "partilhas: apagar" on public.board_shares;
 create policy "partilhas: apagar" on public.board_shares for delete
   using (public.is_board_owner(board_id));
 
+-- ============ PERMISSÕES ============
+-- Os projetos novos do Supabase não dão acesso automático às tabelas criadas aqui.
+-- As regras de segurança (RLS) acima continuam a decidir o que cada pessoa vê.
+grant usage on schema public to authenticated, anon;
+grant select, insert, update, delete on
+  public.profiles, public.groups, public.group_members, public.boards, public.board_shares
+  to authenticated;
+grant execute on function
+  public.is_group_member(uuid), public.is_group_owner(uuid), public.is_board_owner(uuid),
+  public.can_view_board(uuid), public.shares_group_with(uuid)
+  to authenticated;
+
 revoke execute on function public.join_group(text) from public, anon;
 revoke execute on function public.group_name_for_code(text) from public, anon;
 grant execute on function public.join_group(text) to authenticated;

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
-import { supabase, configured, friendlyError } from '../lib/supabase'
+import { supabase, configured, friendlyError, getSegment, setSegment } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
 import { Logo } from '../components/ui'
 import NotConfigured from '../components/NotConfigured'
@@ -15,6 +15,7 @@ export default function Auth() {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [info, setInfo] = useState('')
+  const [acct, setAcct] = useState(() => (params.get('tipo') === 'empresas' || params.get('tipo') === 'escolas') ? params.get('tipo') : getSegment())
 
   if (!configured) return <NotConfigured />
   if (!loading && user) return <Navigate to={next} replace />
@@ -28,9 +29,10 @@ export default function Auth() {
       if (mode === 'registo') {
         const { data, error } = await supabase.auth.signUp({
           email: f.email.trim(), password: f.password,
-          options: { data: { full_name: f.name.trim() }, emailRedirectTo: window.location.origin + next },
+          options: { data: { full_name: f.name.trim(), account_type: acct }, emailRedirectTo: window.location.origin + next },
         })
         if (error) throw error
+        setSegment(acct)
         if (!data.session) setInfo('Conta criada. Enviámos-te um email: abre o link para confirmares e depois entra.')
         else nav(next, { replace: true })
       } else if (mode === 'recuperar') {
@@ -58,7 +60,19 @@ export default function Auth() {
           </div>
         )}
         {mode === 'registo' && (
-          <label className="fld"><span>O teu nome</span><input required value={f.name} onChange={on('name')} autoComplete="name" placeholder="Ex.: Ana Costa" /></label>
+          <fieldset className="fld acct">
+            <span>Tipo de conta</span>
+            <div className="acct-opts" role="radiogroup" aria-label="Tipo de conta">
+              {[['escolas', 'Escolar', 'Professores e alunos, organizados por turmas'], ['empresas', 'Empresarial', 'Equipas e reuniões de trabalho']].map(([k, t, d]) => (
+                <button type="button" key={k} role="radio" aria-checked={acct === k} className={acct === k ? 'on' : ''} onClick={() => setAcct(k)}>
+                  <b>{t}</b><small>{d}</small>
+                </button>
+              ))}
+            </div>
+          </fieldset>
+        )}
+        {mode === 'registo' && (
+          <label className="fld"><span>O teu nome</span><input required value={f.name} onChange={on('name')} autoComplete="name" placeholder={acct === 'empresas' ? 'Ex.: Rita Silva' : 'Ex.: Ana Costa'} /></label>
         )}
         <label className="fld"><span>Email</span><input required type="email" value={f.email} onChange={on('email')} autoComplete="email" /></label>
         {mode !== 'recuperar' && (
