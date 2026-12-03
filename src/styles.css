@@ -223,11 +223,24 @@ fieldset.acct{border:0;padding:0;margin:0}
 .csv-list li.nova small{color:var(--primary);font-weight:600}
 .csv-list li.existe span,.csv-list li.repetida span{opacity:.55;text-decoration:line-through}
 
-/* Cor de fundo da ardósia */
-.bg-pick{display:flex;gap:6px;align-items:center;padding:0 4px}
-.bg-pick button{width:26px;height:26px;border-radius:50%;border:2px solid var(--line);cursor:pointer;padding:0}
-.bg-pick button.on{outline:2px solid var(--primary);outline-offset:2px}
-
-/* Pega para arrastar a barra de ferramentas */
-.tb-grip{position:absolute;z-index:5;width:22px;display:flex;align-items:center;justify-content:center;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--muted);cursor:grab;touch-action:none;font-size:12px;letter-spacing:-2px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
-.tb-grip:active{cursor:grabbing;color:var(--primary)}
+/* Barra de ferramentas da Ardósia: substitui a do Excalidraw (exceto em telemóvel) */
+.ard-custom .excalidraw:not(.excalidraw--mobile) .App-menu_top .shapes-section{visibility:hidden!important;pointer-events:none!important}
+.ard-custom .excalidraw:not(.excalidraw--mobile) .main-menu-trigger{display:none!important}
+.ard-bar{position:absolute;z-index:5;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px;width:48px;max-height:calc(100% - 8px);background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 2px 12px rgba(0,0,0,.12)}
+.ard-grip{width:100%;height:18px;border:0;background:none;color:var(--muted);cursor:grab;touch-action:none;font-size:18px;line-height:1;padding:0;border-radius:8px}
+.ard-grip:active{cursor:grabbing;color:var(--primary)}
+.ard-tool{width:38px;height:38px;flex:none;display:flex;align-items:center;justify-content:center;border:0;border-radius:10px;background:none;color:var(--ink, #1e1e1e);cursor:pointer;padding:0}
+.ard-tool:hover{background:color-mix(in srgb, var(--primary) 10%, transparent)}
+.ard-tool.on{background:var(--primary);color:var(--onprimary)}
+.ard-sep{width:26px;height:1px;background:var(--line);margin:3px 0;flex:none}
+.ard-bgs{display:flex;flex-direction:column;gap:7px;padding:4px 0 2px}
+.ard-bgs button{width:24px;height:24px;border-radius:50%;border:2px solid var(--line);cursor:pointer;padding:0}
+.ard-bgs button.on{outline:2px solid var(--primary);outline-offset:2px}
+.ard-menu{position:absolute;left:calc(100% + 8px);top:22px;min-width:210px;display:flex;flex-direction:column;padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.16)}
+.ard-menu.left{left:auto;right:calc(100% + 8px)}
+.ard-menu button{text-align:left;border:0;background:none;padding:9px 10px;border-radius:8px;font:inherit;font-size:14px;color:inherit;cursor:pointer}
+.ard-menu button:hover{background:color-mix(in srgb, var(--primary) 10%, transparent)}
+.ard-menu button.danger{color:#c0392b}
+.ard-menu hr{border:0;border-top:1px solid var(--line);margin:4px 2px}
+/* o painel de propriedades do Excalidraw afasta-se da barra quando ela está à esquerda */
+.ard-custom .excalidraw:not(.excalidraw--mobile) .App-menu_top__left{padding-left:56px}

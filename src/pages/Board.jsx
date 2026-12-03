@@ -28,81 +28,118 @@ function initialDataFrom(board) {
   }
 }
 
-// Barra de ferramentas que se pode arrastar para qualquer lado (posição guardada neste browser)
-const TB_KEY = 'ardosia:toolbar'
-function readPos() { try { return JSON.parse(localStorage.getItem(TB_KEY)) || { x: 0, y: 0 } } catch { return { x: 0, y: 0 } } }
-function DraggableToolbar({ stageRef }) {
-  const pos = useRef(readPos())
-  const [grip, setGrip] = useState(null)
+// ---------- Barra de ferramentas da Ardósia (vertical, arrastável, com fundo e menu) ----------
+const I = (d) => <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>
+const TOOLS = [
+  { type: 'selection', label: 'Selecionar', key: 'V', icon: I(<path d="M5 3l14 8-6 1.5L10 19z" />) },
+  { type: 'hand', label: 'Mover a ardósia', key: 'H', icon: I(<path d="M8 13V5.5a1.5 1.5 0 013 0V11m0-1V4.5a1.5 1.5 0 013 0V11m0-4.5a1.5 1.5 0 013 0V14a6 6 0 01-6 6h-1a6 6 0 01-5-2.7L4.3 14a1.5 1.5 0 012.4-1.8L8 14" />) },
+  { type: 'freedraw', label: 'Caneta', key: 'P', icon: I(<><path d="M4 20l4-1 11-11a2.1 2.1 0 00-3-3L5 16z" /><path d="M14 7l3 3" /></>) },
+  { type: 'rectangle', label: 'Retângulo', key: 'R', icon: I(<rect x="4" y="6" width="16" height="12" rx="2" />) },
+  { type: 'ellipse', label: 'Elipse', key: 'O', icon: I(<ellipse cx="12" cy="12" rx="8" ry="6" />) },
+  { type: 'arrow', label: 'Seta', key: 'A', icon: I(<><path d="M5 19L19 5" /><path d="M10 5h9v9" /></>) },
+  { type: 'line', label: 'Linha', key: 'L', icon: I(<path d="M5 19L19 5" />) },
+  { type: 'text', label: 'Texto', key: 'T', icon: I(<><path d="M6 6h12" /><path d="M12 6v13" /></>) },
+  { type: 'image', label: 'Imagem', key: '9', icon: I(<><rect x="4" y="5" width="16" height="14" rx="2" /><circle cx="9" cy="10" r="1.6" /><path d="M20 16l-5-5-8 8" /></>) },
+  { type: 'eraser', label: 'Borracha', key: 'E', icon: I(<><path d="M8 20h11" /><path d="M5 15l9-9a2 2 0 013 0l2 2a2 2 0 010 3l-8 8H9z" /></>) },
+  { type: 'laser', label: 'Apontador laser', key: 'K', icon: I(<><circle cx="12" cy="12" r="2.5" /><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1" /></>) },
+]
+const MENU_ICON = I(<path d="M4 7h16M4 12h16M4 17h16" />)
+
+const TB_KEY = 'ardosia:barra'
+function readPos() { try { return JSON.parse(localStorage.getItem(TB_KEY)) } catch { return null } }
+function savePos(p) { try { localStorage.setItem(TB_KEY, JSON.stringify(p)) } catch { /* sem armazenamento */ } }
+
+function ArdosiaToolbar({ apiRef, stageRef, tool, bg, onPickBg }) {
+  const [pos, setPos] = useState(() => readPos() || { x: 12, y: 12 })
+  const [mobile, setMobile] = useState(false)
+  const [menu, setMenu] = useState(false)
+  const barRef = useRef(null)
   const drag = useRef(null)
 
-  const bar = () => stageRef.current?.querySelector('.App-menu_top .shapes-section')
-  function place() {
-    const el = bar(), st = stageRef.current
-    if (!el || !st) { setGrip(null); return }
-    const tf = `translate(${pos.current.x}px, ${pos.current.y}px)`
-    if (el.style.transform !== tf) el.style.transform = tf
-    const t = el.querySelector('.App-toolbar') || el
-    const r = t.getBoundingClientRect(), sr = st.getBoundingClientRect()
-    const g = { left: Math.round(r.left - sr.left - 26), top: Math.round(r.top - sr.top), h: Math.round(r.height) }
-    setGrip((o) => (o && o.left === g.left && o.top === g.top && o.h === g.h ? o : g))
+  // limita a barra ao espaço da ardósia
+  function clamp(p) {
+    const st = stageRef.current, el = barRef.current
+    if (!st || !el) return p
+    const maxX = st.clientWidth - el.offsetWidth - 4, maxY = st.clientHeight - el.offsetHeight - 4
+    return { x: Math.max(4, Math.min(maxX, p.x)), y: Math.max(4, Math.min(maxY, p.y)) }
   }
 
   useEffect(() => {
-    let raf = 0
-    const later = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; place() }) }
-    const mo = new MutationObserver(later)
-    if (stageRef.current) mo.observe(stageRef.current, { childList: true, subtree: true })
-    window.addEventListener('resize', later)
-    later()
-    return () => { mo.disconnect(); window.removeEventListener('resize', later); cancelAnimationFrame(raf) }
+    // em ecrãs pequenos o Excalidraw usa a sua barra própria, em baixo
+    const check = () => {
+      setMobile(Boolean(stageRef.current?.querySelector('.excalidraw--mobile')))
+      setPos((p) => clamp(p))
+    }
+    const mo = new MutationObserver(check)
+    if (stageRef.current) mo.observe(stageRef.current, { attributes: true, attributeFilter: ['class'], subtree: true })
+    window.addEventListener('resize', check)
+    const t = setTimeout(check, 300)
+    return () => { mo.disconnect(); window.removeEventListener('resize', check); clearTimeout(t) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  useEffect(() => {
+    if (!menu) return
+    const close = (e) => { if (!barRef.current?.contains(e.target)) setMenu(false) }
+    const esc = (e) => { if (e.key === 'Escape') setMenu(false) }
+    document.addEventListener('pointerdown', close); document.addEventListener('keydown', esc)
+    return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', esc) }
+  }, [menu])
+
   function down(e) {
-    const el = bar(); if (!el) return
     e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId)
-    const t = (el.querySelector('.App-toolbar') || el).getBoundingClientRect()
-    drag.current = { sx: e.clientX, sy: e.clientY, ox: pos.current.x, oy: pos.current.y, t }
+    drag.current = { sx: e.clientX, sy: e.clientY, ox: pos.x, oy: pos.y }
   }
   function move(e) {
     const d = drag.current; if (!d) return
-    const sr = stageRef.current.getBoundingClientRect()
-    let dx = e.clientX - d.sx, dy = e.clientY - d.sy
-    // não deixar a barra sair da ardósia
-    dx = Math.max(sr.left + 28 - d.t.left, Math.min(sr.right - 4 - d.t.right, dx))
-    dy = Math.max(sr.top + 4 - d.t.top, Math.min(sr.bottom - 4 - d.t.bottom, dy))
-    pos.current = { x: d.ox + dx, y: d.oy + dy }
-    place()
+    setPos(clamp({ x: d.ox + e.clientX - d.sx, y: d.oy + e.clientY - d.sy }))
   }
-  function up() {
-    if (!drag.current) return
-    drag.current = null
-    try { localStorage.setItem(TB_KEY, JSON.stringify(pos.current)) } catch { /* sem armazenamento */ }
-  }
-  function reset() {
-    pos.current = { x: 0, y: 0 }
-    try { localStorage.setItem(TB_KEY, JSON.stringify(pos.current)) } catch { /* sem armazenamento */ }
-    place()
+  function up() { if (drag.current) { drag.current = null; setPos((p) => { savePos(p); return p }) } }
+  function reset() { const p = clamp({ x: 12, y: 12 }); savePos(p); setPos(p) }
+
+  const api = () => apiRef.current
+  // devolve o foco à ardósia para os atalhos de teclado continuarem a funcionar
+  const refocus = () => setTimeout(() => stageRef.current?.querySelector('.excalidraw')?.focus({ preventScroll: true }), 0)
+  const pick = (type) => api()?.setActiveTool({ type })
+  const dialog = (name) => { setMenu(false); api()?.updateScene({ appState: { openDialog: { name } } }) }
+  function clearAll() {
+    setMenu(false)
+    const a = api(); if (!a) return
+    if (!window.confirm('Apagar tudo o que está nesta ardósia? Pode desfazer com Ctrl+Z.')) return
+    a.updateScene({ elements: a.getSceneElements().map((e) => newElementWith(e, { isDeleted: true })), captureUpdate: CaptureUpdateAction.IMMEDIATELY })
   }
 
-  if (!grip) return null
+  if (mobile) return null
+  const menuLeft = stageRef.current && pos.x > stageRef.current.clientWidth / 2
   return (
-    <button type="button" className="tb-grip" style={{ left: grip.left, top: grip.top, height: grip.h }}
-      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onDoubleClick={reset}
-      aria-label="Arrastar a barra de ferramentas (duplo clique para voltar ao sítio)" title="Arrastar a barra · duplo clique para voltar ao sítio">
-      <span aria-hidden="true">⋮⋮</span>
-    </button>
-  )
-}
-
-function BackgroundPicker({ value, onPick }) {
-  return (
-    <div className="bg-pick" role="radiogroup" aria-label="Cor de fundo">
-      {BACKGROUNDS.map((b) => (
-        <button key={b.id} type="button" role="radio" aria-checked={value === b.bg} title={b.label} aria-label={`Fundo ${b.label}`}
-          className={value === b.bg ? 'on' : ''} style={{ background: b.bg }} onClick={() => onPick(b)} />
+    <div ref={barRef} className="ard-bar" style={{ left: pos.x, top: pos.y }}
+      onMouseDown={(e) => e.preventDefault()} onClickCapture={refocus} role="toolbar" aria-orientation="vertical" aria-label="Ferramentas">
+      <button type="button" className="ard-grip" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onDoubleClick={reset}
+        aria-label="Arrastar a barra (duplo clique para voltar ao sítio)" title="Arrastar a barra · duplo clique para voltar ao sítio">
+        <span aria-hidden="true">⋯</span>
+      </button>
+      <button type="button" className={`ard-tool ${menu ? 'on' : ''}`} onClick={() => setMenu((m) => !m)} aria-haspopup="menu" aria-expanded={menu} title="Menu" aria-label="Menu">{MENU_ICON}</button>
+      <span className="ard-sep" />
+      {TOOLS.map((t) => (
+        <button key={t.type} type="button" className={`ard-tool ${tool === t.type ? 'on' : ''}`} aria-pressed={tool === t.type}
+          onClick={() => pick(t.type)} title={`${t.label} (${t.key})`} aria-label={t.label}>{t.icon}</button>
       ))}
+      <span className="ard-sep" />
+      <div className="ard-bgs" role="radiogroup" aria-label="Cor de fundo">
+        {BACKGROUNDS.map((b) => (
+          <button key={b.id} type="button" role="radio" aria-checked={bg === b.bg} title={`Fundo ${b.label}`} aria-label={`Fundo ${b.label}`}
+            className={bg === b.bg ? 'on' : ''} style={{ background: b.bg }} onClick={() => onPickBg(b)} />
+        ))}
+      </div>
+      {menu && (
+        <div className={`ard-menu ${menuLeft ? 'left' : ''}`} role="menu">
+          <button role="menuitem" onClick={() => dialog('imageExport')}>Guardar como imagem</button>
+          <button role="menuitem" onClick={() => dialog('jsonExport')}>Exportar ficheiro</button>
+          <button role="menuitem" className="danger" onClick={clearAll}>Limpar a ardósia</button>
+          <hr />
+          <button role="menuitem" onClick={() => dialog('help')}>Atalhos e ajuda</button>
+        </div>
+      )}
     </div>
   )
 }
@@ -163,6 +200,8 @@ export function Editor({ board }) {
   const [bg, setBgState] = useState(initialData.appState.viewBackgroundColor)
   const bgRef = useRef(bg)
   const stageRef = useRef(null)
+  const [tool, setTool] = useState('selection')
+  const toolRef = useRef('selection')
 
   const setSt = (s) => { statusRef.current = s; setStatus(s) }
 
@@ -196,6 +235,7 @@ export function Editor({ board }) {
   }
 
   function onChange(elements, appState, files) {
+    if (appState.activeTool.type !== toolRef.current) { toolRef.current = appState.activeTool.type; setTool(toolRef.current) }
     if (appState.viewBackgroundColor !== bgRef.current) {
       bgRef.current = appState.viewBackgroundColor; setBgState(bgRef.current)
       send('bg', { bg: bgRef.current })
@@ -274,14 +314,13 @@ export function Editor({ board }) {
         <input className="board-title" value={title} onChange={(e) => onTitle(e.target.value)} aria-label="Título da ardósia" maxLength={120} />
         <span className={`save-st ${status}`}>{statusText}</span>
         <div className="board-acts">
-          <BackgroundPicker value={bg} onPick={pickBg} />
           {live && <span className="viewers">{viewers} a ver</span>}
           <button className={`btn ${live ? 'red' : 'blue'}`} onClick={toggleLive}>{live ? 'Terminar ao vivo' : 'Iniciar ao vivo'}</button>
           <button className="btn" onClick={() => setShare(true)}>Partilhar</button>
         </div>
       </header>
-      <div className="board-stage" ref={stageRef}>
-        <DraggableToolbar stageRef={stageRef} />
+      <div className="board-stage ard-custom" ref={stageRef}>
+        <ArdosiaToolbar apiRef={api} stageRef={stageRef} tool={tool} bg={bg} onPickBg={pickBg} />
         <Excalidraw
           excalidrawAPI={(a) => { api.current = a }}
           initialData={initialData}
