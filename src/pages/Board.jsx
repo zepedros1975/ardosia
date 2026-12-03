@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { Excalidraw, MainMenu, CaptureUpdateAction, hashElementsVersion } from '@excalidraw/excalidraw'
+import { Excalidraw, MainMenu, CaptureUpdateAction, hashElementsVersion, newElementWith } from '@excalidraw/excalidraw'
 import '@excalidraw/excalidraw/index.css'
 import { supabase, friendlyError, words } from '../lib/supabase'
 import { useAuth } from '../lib/auth'
@@ -9,14 +9,102 @@ import { Logo, Modal, useToast, LiveBadge } from '../components/ui'
 const LIVE_COLOR = { background: '#ff7a59', stroke: '#ff7a59' }
 const byIndex = (a, b) => ((a.index || '') < (b.index || '') ? -1 : (a.index || '') > (b.index || '') ? 1 : 0)
 
+// As três cores de fundo da ardósia e a cor de traço que fica bem em cada uma
+export const BACKGROUNDS = [
+  { id: 'branco', label: 'Branco', bg: '#ffffff', ink: '#1e1e1e' },
+  { id: 'preto', label: 'Preto', bg: '#1e1e1e', ink: '#ffffff' },
+  { id: 'verde', label: 'Verde (quadro de giz)', bg: '#2e4d3d', ink: '#ffffff' },
+]
+const inkFor = (bg) => (BACKGROUNDS.find((b) => b.bg === bg) || BACKGROUNDS[0]).ink
+
 function initialDataFrom(board) {
   const s = board.scene || {}
+  const bg = s.appState?.viewBackgroundColor || '#ffffff'
   return {
     elements: s.elements || [],
     files: s.files || {},
-    appState: { viewBackgroundColor: s.appState?.viewBackgroundColor || '#ffffff' },
+    appState: { viewBackgroundColor: bg, currentItemStrokeColor: inkFor(bg) },
     scrollToContent: true,
   }
+}
+
+// Barra de ferramentas que se pode arrastar para qualquer lado (posição guardada neste browser)
+const TB_KEY = 'ardosia:toolbar'
+function readPos() { try { return JSON.parse(localStorage.getItem(TB_KEY)) || { x: 0, y: 0 } } catch { return { x: 0, y: 0 } } }
+function DraggableToolbar({ stageRef }) {
+  const pos = useRef(readPos())
+  const [grip, setGrip] = useState(null)
+  const drag = useRef(null)
+
+  const bar = () => stageRef.current?.querySelector('.App-menu_top .shapes-section')
+  function place() {
+    const el = bar(), st = stageRef.current
+    if (!el || !st) { setGrip(null); return }
+    const tf = `translate(${pos.current.x}px, ${pos.current.y}px)`
+    if (el.style.transform !== tf) el.style.transform = tf
+    const t = el.querySelector('.App-toolbar') || el
+    const r = t.getBoundingClientRect(), sr = st.getBoundingClientRect()
+    const g = { left: Math.round(r.left - sr.left - 26), top: Math.round(r.top - sr.top), h: Math.round(r.height) }
+    setGrip((o) => (o && o.left === g.left && o.top === g.top && o.h === g.h ? o : g))
+  }
+
+  useEffect(() => {
+    let raf = 0
+    const later = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; place() }) }
+    const mo = new MutationObserver(later)
+    if (stageRef.current) mo.observe(stageRef.current, { childList: true, subtree: true })
+    window.addEventListener('resize', later)
+    later()
+    return () => { mo.disconnect(); window.removeEventListener('resize', later); cancelAnimationFrame(raf) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  function down(e) {
+    const el = bar(); if (!el) return
+    e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId)
+    const t = (el.querySelector('.App-toolbar') || el).getBoundingClientRect()
+    drag.current = { sx: e.clientX, sy: e.clientY, ox: pos.current.x, oy: pos.current.y, t }
+  }
+  function move(e) {
+    const d = drag.current; if (!d) return
+    const sr = stageRef.current.getBoundingClientRect()
+    let dx = e.clientX - d.sx, dy = e.clientY - d.sy
+    // não deixar a barra sair da ardósia
+    dx = Math.max(sr.left + 28 - d.t.left, Math.min(sr.right - 4 - d.t.right, dx))
+    dy = Math.max(sr.top + 4 - d.t.top, Math.min(sr.bottom - 4 - d.t.bottom, dy))
+    pos.current = { x: d.ox + dx, y: d.oy + dy }
+    place()
+  }
+  function up() {
+    if (!drag.current) return
+    drag.current = null
+    try { localStorage.setItem(TB_KEY, JSON.stringify(pos.current)) } catch { /* sem armazenamento */ }
+  }
+  function reset() {
+    pos.current = { x: 0, y: 0 }
+    try { localStorage.setItem(TB_KEY, JSON.stringify(pos.current)) } catch { /* sem armazenamento */ }
+    place()
+  }
+
+  if (!grip) return null
+  return (
+    <button type="button" className="tb-grip" style={{ left: grip.left, top: grip.top, height: grip.h }}
+      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onDoubleClick={reset}
+      aria-label="Arrastar a barra de ferramentas (duplo clique para voltar ao sítio)" title="Arrastar a barra · duplo clique para voltar ao sítio">
+      <span aria-hidden="true">⋮⋮</span>
+    </button>
+  )
+}
+
+function BackgroundPicker({ value, onPick }) {
+  return (
+    <div className="bg-pick" role="radiogroup" aria-label="Cor de fundo">
+      {BACKGROUNDS.map((b) => (
+        <button key={b.id} type="button" role="radio" aria-checked={value === b.bg} title={b.label} aria-label={`Fundo ${b.label}`}
+          className={value === b.bg ? 'on' : ''} style={{ background: b.bg }} onClick={() => onPick(b)} />
+      ))}
+    </div>
+  )
 }
 
 function Menu({ owner }) {
@@ -26,7 +114,6 @@ function Menu({ owner }) {
       {owner && <MainMenu.DefaultItems.Export />}
       {owner && <MainMenu.DefaultItems.ClearCanvas />}
       <MainMenu.DefaultItems.ToggleTheme />
-      {owner && <MainMenu.DefaultItems.ChangeCanvasBackground />}
       <MainMenu.Separator />
       <MainMenu.DefaultItems.Help />
     </MainMenu>
@@ -73,6 +160,9 @@ export function Editor({ board }) {
   const lastPtr = useRef(0)
   const pending = useRef(null)
   const initialData = useMemo(() => initialDataFrom(board), [board])
+  const [bg, setBgState] = useState(initialData.appState.viewBackgroundColor)
+  const bgRef = useRef(bg)
+  const stageRef = useRef(null)
 
   const setSt = (s) => { statusRef.current = s; setStatus(s) }
 
@@ -80,7 +170,7 @@ export function Editor({ board }) {
   function sendFull() {
     const els = api.current?.getSceneElements() || []
     sent.current = new Map(els.map((e) => [e.id, e.version]))
-    send('scene', { full: true, elements: els })
+    send('scene', { full: true, elements: els, bg: bgRef.current })
   }
   function flush() {
     timers.current.bc = 0
@@ -106,6 +196,11 @@ export function Editor({ board }) {
   }
 
   function onChange(elements, appState, files) {
+    if (appState.viewBackgroundColor !== bgRef.current) {
+      bgRef.current = appState.viewBackgroundColor; setBgState(bgRef.current)
+      send('bg', { bg: bgRef.current })
+      setSt('dirty'); clearTimeout(timers.current.save); timers.current.save = setTimeout(save, 300)
+    }
     if (liveRef.current) {
       pending.current = { elements, draft: appState.newElement || null }
       const wait = 80 - (Date.now() - lastBc.current)
@@ -158,6 +253,19 @@ export function Editor({ board }) {
     timers.current.title = setTimeout(() => supabase.from('boards').update({ title: v.trim() || 'Ardósia sem título' }).eq('id', board.id), 600)
   }
 
+  // Muda o fundo e ajusta a cor do traço: o preto passa a branco num fundo escuro e vice-versa
+  function pickBg(b) {
+    const a = api.current; if (!a || b.bg === bgRef.current) return
+    const oldInk = inkFor(bgRef.current)
+    const els = a.getSceneElementsIncludingDeleted()
+    const recolor = oldInk !== b.ink
+    a.updateScene({
+      elements: recolor ? els.map((e) => (e.strokeColor === oldInk ? newElementWith(e, { strokeColor: b.ink }) : e)) : els,
+      appState: { viewBackgroundColor: b.bg, currentItemStrokeColor: b.ink },
+      captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+    })
+  }
+
   const statusText = { saved: 'Guardado', dirty: 'Alterações por guardar', saving: 'A guardar…', error: 'Erro ao guardar' }[status]
   return (
     <div className="board-page">
@@ -166,12 +274,14 @@ export function Editor({ board }) {
         <input className="board-title" value={title} onChange={(e) => onTitle(e.target.value)} aria-label="Título da ardósia" maxLength={120} />
         <span className={`save-st ${status}`}>{statusText}</span>
         <div className="board-acts">
+          <BackgroundPicker value={bg} onPick={pickBg} />
           {live && <span className="viewers">{viewers} a ver</span>}
           <button className={`btn ${live ? 'red' : 'blue'}`} onClick={toggleLive}>{live ? 'Terminar ao vivo' : 'Iniciar ao vivo'}</button>
           <button className="btn" onClick={() => setShare(true)}>Partilhar</button>
         </div>
       </header>
-      <div className="board-stage">
+      <div className="board-stage" ref={stageRef}>
+        <DraggableToolbar stageRef={stageRef} />
         <Excalidraw
           excalidrawAPI={(a) => { api.current = a }}
           initialData={initialData}
@@ -272,6 +382,7 @@ export function Viewer({ board }) {
     }
   }
   const schedule = () => { if (!raf.current) raf.current = requestAnimationFrame(apply) }
+  const setViewBg = (c) => api.current?.updateScene({ appState: { viewBackgroundColor: c }, captureUpdate: CaptureUpdateAction.NEVER })
   const clearPointer = () => api.current?.updateScene({ collaborators: new Map(), captureUpdate: CaptureUpdateAction.NEVER })
 
   useEffect(() => {
@@ -280,6 +391,7 @@ export function Viewer({ board }) {
     })
     const c = supabase.channel(`board:${board.id}`, { config: { broadcast: { self: false }, presence: { key: user.id } } })
     c.on('broadcast', { event: 'scene' }, ({ payload }) => {
+      if (payload.bg) setViewBg(payload.bg)
       if (payload.full) els.current = new Map(payload.elements.map((e) => [e.id, e]))
       else for (const e of payload.elements) els.current.set(e.id, e)
       draft.current = payload.draft || null
@@ -291,6 +403,7 @@ export function Viewer({ board }) {
           captureUpdate: CaptureUpdateAction.NEVER,
         })
       })
+      .on('broadcast', { event: 'bg' }, ({ payload }) => setViewBg(payload.bg))
       .on('broadcast', { event: 'live' }, ({ payload }) => {
         setLive(payload.live)
         if (!payload.live) { draft.current = null; clearPointer(); schedule() }
@@ -302,6 +415,7 @@ export function Viewer({ board }) {
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'boards', filter: `id=eq.${board.id}` }, ({ new: row }) => {
         setTitle(row.title); setLive(row.is_live)
         if (row.scene) {
+          if (row.scene.appState?.viewBackgroundColor) setViewBg(row.scene.appState.viewBackgroundColor)
           if (!row.is_live) { els.current = new Map((row.scene.elements || []).map((e) => [e.id, e])); draft.current = null; clearPointer(); schedule() }
           const f = Object.values(row.scene.files || {}); if (f.length) api.current?.addFiles(f)
         }
