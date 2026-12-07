@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { Excalidraw, MainMenu, CaptureUpdateAction, hashElementsVersion, newElementWith } from '@excalidraw/excalidraw'
 import '@excalidraw/excalidraw/index.css'
 import { supabase, friendlyError, words } from '../lib/supabase'
+import { fetchBoardFiles, uploadBoardFiles } from '../lib/boardFiles'
 import { useAuth } from '../lib/auth'
 import { Logo, Modal, useToast, LiveBadge } from '../components/ui'
 
@@ -164,10 +165,14 @@ export default function Board() {
   const [err, setErr] = useState('')
   useEffect(() => {
     setBoard(null); setErr('')
-    supabase.from('boards').select('*').eq('id', id).maybeSingle().then(({ data, error }) => {
-      if (error) setErr(friendlyError(error))
-      else if (!data) setErr('Esta ardósia não existe ou não foi partilhada contigo.')
-      else setBoard(data)
+    supabase.from('boards').select('*').eq('id', id).maybeSingle().then(async ({ data, error }) => {
+      if (error) return setErr(friendlyError(error))
+      if (!data) return setErr('Esta ardósia não existe ou não foi partilhada contigo.')
+      // junta as imagens guardadas à parte
+      const extra = await fetchBoardFiles(data.id)
+      const files = { ...(data.scene?.files || {}) }
+      for (const f of extra) files[f.id] = f
+      setBoard({ ...data, scene: { ...(data.scene || {}), files }, storedFiles: extra.map((f) => f.id) })
     })
   }, [id])
   if (err) return <main className="auth-page"><div className="auth-card"><Logo /><h1>Ardósia indisponível</h1><p className="muted">{err}</p><Link className="btn blue" to="/painel">Voltar ao painel</Link></div></main>
@@ -196,6 +201,7 @@ export function Editor({ board }) {
   const lastBc = useRef(0)
   const lastPtr = useRef(0)
   const pending = useRef(null)
+  const stored = useRef(new Set(board.storedFiles || []))
   const initialData = useMemo(() => initialDataFrom(board), [board])
   const [bg, setBgState] = useState(initialData.appState.viewBackgroundColor)
   const bgRef = useRef(bg)
@@ -227,6 +233,10 @@ export function Editor({ board }) {
     const els = a.getSceneElements(), files = a.getFiles(), used = {}
     for (const e of els) if (e.type === 'image' && e.fileId && files[e.fileId]) used[e.fileId] = files[e.fileId]
     setSt('saving')
+    // imagens novas vão para a tabela à parte (uma só vez); as que lá estão saem da ardósia
+    const fresh = Object.values(used).filter((f) => !stored.current.has(f.id))
+    if (fresh.length) for (const id of await uploadBoardFiles(board.id, fresh)) stored.current.add(id)
+    for (const id of stored.current) delete used[id]
     const { error } = await supabase.from('boards')
       .update({ scene: { elements: els, files: used, appState: { viewBackgroundColor: a.getAppState().viewBackgroundColor } } })
       .eq('id', board.id)
@@ -405,8 +415,11 @@ export function Viewer({ board }) {
   const initialData = useMemo(() => initialDataFrom(board), [board])
 
   async function refetchFiles() {
-    const { data } = await supabase.from('boards').select('scene').eq('id', board.id).maybeSingle()
-    const f = Object.values(data?.scene?.files || {})
+    const [{ data }, extra] = await Promise.all([
+      supabase.from('boards').select('scene').eq('id', board.id).maybeSingle(),
+      fetchBoardFiles(board.id),
+    ])
+    const f = [...Object.values(data?.scene?.files || {}), ...extra]
     if (f.length) api.current?.addFiles(f)
   }
   function apply() {

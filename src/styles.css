@@ -244,3 +244,8 @@ fieldset.acct{border:0;padding:0;margin:0}
 .ard-menu hr{border:0;border-top:1px solid var(--line);margin:4px 2px}
 /* o painel de propriedades do Excalidraw afasta-se da barra quando ela está à esquerda */
 .ard-custom .excalidraw:not(.excalidraw--mobile) .App-menu_top__left{padding-left:56px}
+
+/* Páginas de texto (privacidade) */
+.legal{max-width:760px;padding-top:40px;padding-bottom:64px}
+.legal h2{margin:32px 0 8px}
+.legal p{line-height:1.65;margin:0 0 14px}

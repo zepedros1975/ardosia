@@ -202,3 +202,27 @@ export function NotFound() {
     </div>
   )
 }
+
+export function Privacy() {
+  return (
+    <div className="site">
+      <div className="slate-band">
+        <SiteHeader />
+        <section className="hero wrap"><div className="hero-copy"><h1>Privacidade</h1><p className="lead">O que a Ardósia guarda, e porquê.</p></div></section>
+      </div>
+      <main className="wrap legal">
+        <h2>A app Ardósia</h2>
+        <p>Para criar conta guardamos o seu nome, o email e o tipo de conta (escolar ou empresarial). Guardamos também as ardósias que cria, as turmas ou equipas e quem pertence a cada uma, para as poder partilhar. Os dados ficam guardados no Supabase, o nosso fornecedor de base de dados, e são usados apenas para o funcionamento da Ardósia. Não vendemos nem partilhamos dados com terceiros para publicidade.</p>
+        <p>Cada ardósia só é visível para quem a criou e para os membros das turmas ou equipas com quem foi partilhada.</p>
+        <h2>A extensão do Chrome “Ardósia — anotar páginas”</h2>
+        <p>A extensão só funciona quando carrega no seu ícone (ou em Alt+A) e apenas no separador aberto nesse momento. Não lê nem guarda o conteúdo das páginas por onde navega.</p>
+        <p>As anotações que faz ficam no seu computador até escolher uma ação. Com <b>Descarregar imagem</b>, a extensão tira uma captura do ecrã visível e grava-a no seu computador, sem enviar nada. Com <b>Guardar na Ardósia</b>, a captura, as anotações, o título e o endereço da página são guardados temporariamente no browser e entregues à sua conta em ardosia.me, onde passam a ser uma ardósia sua. Depois de entregues, são apagados da extensão.</p>
+        <p>Os conteúdos capturados (por exemplo, de manuais digitais) pertencem aos respetivos autores e editoras. Use as capturas dentro das condições da sua licença, por exemplo partilhando-as apenas com as suas turmas.</p>
+        <h2>Apagar os seus dados</h2>
+        <p>Pode apagar qualquer ardósia, turma ou equipa no painel. Para apagar a conta e todos os dados, contacte-nos a partir do email da conta.</p>
+        <p className="muted">Última atualização: dezembro de 2026.</p>
+      </main>
+      <SiteFooter />
+    </div>
+  )
+}

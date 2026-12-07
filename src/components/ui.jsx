@@ -47,8 +47,9 @@ export function SiteFooter() {
           <Link to="/escolas">Para escolas</Link>
           <Link to="/empresas">Para empresas</Link>
           <Link to="/entrar">Entrar</Link>
+          <Link to="/privacidade">Privacidade</Link>
         </nav>
-        <p>© {new Date().getFullYear()} Ardósia · ardosia.app</p>
+        <p>© {new Date().getFullYear()} Ardósia · ardosia.me</p>
       </div>
     </footer>
   )

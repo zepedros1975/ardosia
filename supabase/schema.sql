@@ -209,3 +209,28 @@ grant execute on function public.group_name_for_code(text) to authenticated;
 do $$ begin
   alter publication supabase_realtime add table public.boards;
 exception when duplicate_object then null; end $$;
+
+-- =====================================================================
+-- Imagens das ardósias (capturas da extensão, fotografias), guardadas à parte
+-- para não serem reenviadas em cada gravação automática.
+-- =====================================================================
+create table if not exists public.board_files (
+  board_id uuid not null references public.boards(id) on delete cascade,
+  id text not null,
+  data jsonb not null,
+  created_at timestamptz not null default now(),
+  primary key (board_id, id)
+);
+alter table public.board_files enable row level security;
+
+drop policy if exists "imagens: ver" on public.board_files;
+create policy "imagens: ver" on public.board_files for select
+  using (public.is_board_owner(board_id) or public.can_view_board(board_id));
+drop policy if exists "imagens: criar" on public.board_files;
+create policy "imagens: criar" on public.board_files for insert
+  with check (public.is_board_owner(board_id));
+drop policy if exists "imagens: apagar" on public.board_files;
+create policy "imagens: apagar" on public.board_files for delete
+  using (public.is_board_owner(board_id));
+
+grant select, insert, delete on public.board_files to authenticated;
